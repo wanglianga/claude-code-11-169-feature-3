@@ -11,13 +11,15 @@ from fastapi.staticfiles import StaticFiles
 
 from . import db
 from .routers.api import router
+from .routers.disputes import router as disputes_router
 
 FRONTEND_DIST = Path(os.environ.get("FRONTEND_DIST", str(db.PROJECT_ROOT / "frontend" / "dist")))
 
 app = FastAPI(
     title="网店售后退换货演练平台 API",
-    description="React + TypeScript + FastAPI + SQLite；库存承诺协议 APPROVE_RESERVE_V1（客服批准即预留）。",
-    version="1.0.0",
+    description="React + TypeScript + FastAPI + SQLite；库存承诺协议 APPROVE_RESERVE_V1；"
+                "退货争议与材料保全 BOX_DISPUTE_AGREEMENT_V1（封签留存 SEAL_RETAIN_V1）。",
+    version="1.1.0",
 )
 
 app.add_middleware(
@@ -29,6 +31,7 @@ app.add_middleware(
 )
 
 app.include_router(router)
+app.include_router(disputes_router)
 
 
 @app.on_event("startup")

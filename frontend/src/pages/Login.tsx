@@ -59,8 +59,8 @@ export default function Login() {
                 <button key={a.username} type="button" className="qa-btn"
                   onClick={() => { setUsername(a.username); setPassword('demo123'); submit(a.username, 'demo123') }}>
                   <b>{a.name} · {a.username}</b>
-                  <span>{({ customer: '顾客', cs: '客服', warehouse: '仓管', finance: '财务', dispatch: '补发岗', admin: '管理员' } as any)[a.role]}
-                    {a.username === 'wh02' ? '（争议复核）' : ''}</span>
+                  <span>{({ customer: '顾客', cs: '客服', warehouse: '仓管', finance: '财务', dispatch: '补发岗', admin: '管理员', adjudicator: '独立裁定员', capture: '拍录岗', verifier: '核验岗' } as any)[a.role]}
+                    {a.username === 'wh02' ? '（争议复核）' : a.username === 'jd01' ? '（可回避）' : ''}</span>
                 </button>
               ))}
             </div>

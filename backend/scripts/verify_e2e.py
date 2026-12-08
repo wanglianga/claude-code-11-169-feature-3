@@ -16,7 +16,9 @@ BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8000"
 PW = "demo123"
 ACCOUNTS = {
     "lin": "customer", "he": "customer", "cs01": "cs", "wh01": "warehouse",
-    "wh02": "warehouse", "fin01": "finance", "dp01": "dispatch", "admin": "admin",
+    "wh02": "warehouse", "jd01": "adjudicator", "jd02": "adjudicator",
+    "cap01": "capture", "ver01": "verifier",
+    "fin01": "finance", "dp01": "dispatch", "admin": "admin",
 }
 failures: list[str] = []
 
@@ -73,9 +75,23 @@ def main() -> int:
         r = c.post(f"{BASE}/api/drill/run-all", headers=admin)
         check("run-all 200", r.status_code == 200, r.text[:300])
         summaries = r.json().get("summaries", [])
-        check("10 个剧本全部运行", len(summaries) == 10, f"n={len(summaries)}")
+        check("12 个剧本全部运行", len(summaries) == 12, f"n={len(summaries)}")
         for s in summaries:
             check(f"剧本通过 {s['key']} ({s['checks_passed']}/{s['checks_total']})", s["ok"], s.get("error") or "")
+
+        # 4b. 退货争议两个新剧本的关键最终状态
+        r = c.post(f"{BASE}/api/drill/run/box-dispute-seal", headers=admin)
+        f = r.json().get("final", {})
+        check("封签争议：50 件日/50 分钟/裁定 7900/双版本",
+              r.json().get("ok") and f.get("occupancy_item_days") == 50
+              and f.get("work_minutes") == 50 and f.get("dispute_award_fen") == 7900
+              and f.get("rulings") == ["DRUL-SEAL-V1", "DRUL-SEAL-V2"], str(f)[:300])
+        r = c.post(f"{BASE}/api/drill/run/box-package-missing", headers=admin)
+        f = r.json().get("final", {})
+        check("证据包缺底：10 件日/商家承担 7900/顶替与放行守卫均触发",
+              r.json().get("ok") and f.get("occupancy_item_days") == 10
+              and f.get("merchant_bear_fen") == 7900 and f.get("missing_face") == "BOTTOM"
+              and f.get("substitution_blocked") and f.get("batch_release_guard_blocked"), str(f)[:300])
 
         # 5. 经典五日样例最终状态（经 HTTP 再跑一次，验证响应序列化）
         r = c.post(f"{BASE}/api/drill/run/canonical-five-days", headers=admin)
@@ -145,7 +161,7 @@ def main() -> int:
         for f in failures:
             print(" -", f)
         return 1
-    print("VERIFY_OK: HTTP 端到端验证全部通过（静态托管/鉴权/10 剧本/角色流程/对账）")
+    print("VERIFY_OK: HTTP 端到端验证全部通过（静态托管/鉴权/12 剧本/角色流程/争议保全/对账）")
     return 0
 
 

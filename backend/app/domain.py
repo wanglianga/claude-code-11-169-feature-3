@@ -1090,6 +1090,37 @@ def execute_adjustment(adj_id: str, actor_id: str, ts: str | None = None, pay_mo
             result = {"refund_id": rid, "gateway": gw}
             _event(conn, rma_id, "ADJUSTMENT_REFUND_PAID", ts, actor_id, "finance",
                    {"adjustment_id": adj_id, "refund_id": rid, "amount_fen": amount})
+        elif kind == "DISPUTE_MONEY_ADJUST":
+            # 退货争议裁定后的独立调整单：金额锁定本件争议额，退给批次顾客；原订单支付成功记录不改写
+            from . import disputes  # 延迟导入避免循环依赖
+            case_id = payload["case_id"]
+            case = conn.execute("SELECT * FROM dispute_cases WHERE id=?", (case_id,)).fetchone()
+            if case is None:
+                raise BusinessError(404, "DISPUTE_CASE_NOT_FOUND", f"争议案件不存在: {case_id}")
+            amount = int(payload["amount_fen"])
+            if amount > case["locked_amount_fen"]:
+                raise BusinessError(400, "SCOPE_AMOUNT_LOCKED",
+                                    f"争议调整金额 {amount} 超过裁定锁定 {case['locked_amount_fen']}")
+            rid = new_id("RF")
+            # 争议调整不挂旧 RMA：rma_id 用稳定哨兵值（refunds.rma_id 为 NOT NULL 且无外键约束）
+            sentinel_rma = f"DISPUTE:{case_id}"
+            conn.execute(
+                "INSERT INTO refunds(id,run_id,rma_id,adjustment_id,payer_user_id,amount_fen,status,idempotency_key,created_at,note)"
+                " VALUES(?,?,?,?,?,?,'DRAFT',?,?,?)",
+                (rid, adj["run_id"], sentinel_rma, adj_id, case["customer_id"], amount,
+                 f"ADJUST:{adj_id}", ts,
+                 f"收纳盒争议裁定独立调整（{case['unit_no']}）：单独审批付款，不修改原支付记录"),
+            )
+            gw = gateway_pay(conn, rid, amount, pay_mode, ts)
+            if gw["state"] == "SUCCESS":
+                conn.execute("UPDATE refunds SET status='SUCCESS', gateway_ref=?, paid_at=?, submitted_at=? WHERE id=?",
+                             (rid, ts, ts, rid))
+                add_money(conn, direction="OUT", amount_fen=amount, kind="DISPUTE_ADJUST_REFUND",
+                          ref_type="adjustment", ref_id=adj_id, payer_user_id=case["customer_id"], actor_id=actor_id,
+                          note="退货争议裁定经获准调整后的争议款出款（商家承担缺证/责任）", ts=ts,
+                          idem_key=f"MONEY:ADJUST:{adj_id}", run_id=adj["run_id"])
+                disputes.mark_case_adjustment_paid_conn(conn, case_id, adj_id, rid, ts)
+            result = {"refund_id": rid, "gateway": gw, "dispute_case_id": case_id}
         else:
             raise BusinessError(400, "UNKNOWN_ADJUST_KIND", f"未知调整类型: {kind}")
         conn.execute("UPDATE adjustments SET status='EXECUTED', execute_actor_id=?, executed_at=?, result=? WHERE id=?",

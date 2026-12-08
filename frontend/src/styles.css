@@ -238,3 +238,64 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .mini-link:hover { text-decoration: underline; }
 .section-title { font-size: 14px; font-weight: 700; margin: 4px 0 10px; display: flex; align-items: center; gap: 8px; }
 .flow-note { font-size: 12.5px; color: var(--ink-2); background: #f7f9fd; border-left: 3px solid var(--brand); padding: 8px 12px; border-radius: 0 8px 8px 0; margin: 8px 0; }
+
+/* ---------------- 退货争议与材料保全工作台 ---------------- */
+.mb-8 { margin-bottom: 8px; } .mt-4 { margin-top: 4px; } .ml-8 { margin-left: 8px; }
+.tab-bar { display: flex; gap: 4px; border-bottom: 2px solid var(--line); margin: 4px 0 18px; overflow-x: auto; }
+.tab-btn { position: relative; padding: 10px 16px; background: none; border: none; cursor: pointer; font-size: 14px; color: var(--ink-2); white-space: nowrap; border-bottom: 2px solid transparent; margin-bottom: -2px; font-weight: 600; }
+.tab-btn:hover { color: var(--brand); }
+.tab-btn.active { color: var(--brand); border-bottom-color: var(--brand); }
+.tab-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px; background: var(--brand-soft); color: var(--brand); font-size: 11.5px; }
+.tab-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--red); margin-left: 6px; }
+.stat-card { text-align: left; margin-bottom: 0; }
+.stat-num { font-size: 28px; font-weight: 800; color: var(--brand); line-height: 1.1; }
+.stat-label { font-size: 12.5px; color: var(--ink-2); margin-top: 4px; }
+.protocol-card { border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; background: #fafbfe; }
+.protocol-chosen { border-color: var(--green); background: var(--green-soft); }
+.stat-strip { display: flex; gap: 18px; margin: 10px 0; }
+.stat-strip > div { display: flex; flex-direction: column; }
+.stat-strip b { font-size: 22px; color: var(--ink); }
+.stat-strip span { font-size: 12px; color: var(--ink-3); }
+.demo-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.demo-chip { font-size: 12.5px; background: var(--gray-soft); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; color: var(--ink-2); }
+.meta-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px 20px; }
+.meta-row { display: flex; gap: 8px; font-size: 13px; line-height: 1.5; }
+.meta-k { color: var(--ink-3); white-space: nowrap; min-width: 84px; }
+.meta-v { color: var(--ink); word-break: break-all; }
+.hash { color: var(--ink-3); font-size: 11.5px; }
+.issue-box { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; background: #fcfdff; }
+.statement { border-radius: 8px; padding: 10px 12px; margin-top: 8px; font-size: 13.5px; line-height: 1.7; }
+.customer-statement { background: var(--blue-soft, #eef2ff); border-left: 3px solid var(--brand); }
+.warehouse-statement { background: var(--orange-soft); border-left: 3px solid var(--orange); }
+.challenge-note { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); color: var(--red); font-size: 12.5px; }
+.finding-reason { margin-top: 8px; background: var(--green-soft); border-radius: 8px; padding: 8px 12px; font-size: 13px; line-height: 1.7; }
+.impact-box { background: var(--amber-soft); border-left: 3px solid var(--amber); border-radius: 8px; padding: 8px 12px; font-size: 13px; line-height: 1.7; }
+.review-box { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; background: #fcfdff; }
+.review-open { border-color: var(--red); box-shadow: 0 0 0 1px var(--red-soft); }
+.review-SEAL_DAMAGE { border-left: 4px solid var(--red); }
+.review-MATERIAL_MISASSIGN { border-left: 4px solid var(--orange); }
+.review-ADJUDICATOR_RECUSAL { border-left: 4px solid var(--violet); }
+.ruling-box { border: 1px solid var(--line); border-radius: 10px; padding: 16px; background: #fff; }
+.ruling-box .amount { color: var(--green); font-size: 17px; }
+.scope-line { font-size: 13px; color: var(--ink-2); background: var(--gray-soft); border-radius: 8px; padding: 8px 12px; }
+.findings-table { display: grid; gap: 8px; }
+.finding-row { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.reason-text { white-space: pre-wrap; font-size: 13.5px; line-height: 1.8; margin-top: 4px; }
+.late-box { background: var(--violet-soft); border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.7; }
+.missing-box { background: var(--orange-soft); border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.8; }
+.sub-title { font-weight: 700; font-size: 14px; margin: 14px 0 8px; color: var(--ink); }
+.ev-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.ev-card { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; display: flex; flex-direction: column; }
+.ev-card.ev-cross { border-color: var(--red); box-shadow: 0 0 0 1px var(--red-soft); }
+.ev-card.ev-excluded { opacity: 0.72; }
+.ev-thumb-btn { display: block; width: 100%; padding: 0; border: none; background: #eef1f7; cursor: zoom-in; aspect-ratio: 960/640; overflow: hidden; }
+.ev-thumb-btn img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ev-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 5px; }
+.ev-title { font-weight: 700; font-size: 13.5px; line-height: 1.4; min-height: 38px; }
+.ev-check-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 6px; margin-bottom: 10px; }
+.ev-check { display: flex; gap: 8px; align-items: flex-start; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; cursor: pointer; background: #fafbfe; }
+.ev-check.on { border-color: var(--green); background: var(--green-soft); }
+.ev-check input { margin-top: 2px; }
+.ev-viewer img { width: 100%; border: 1px solid var(--line); border-radius: 10px; background: #f7f8fc; }
+.modal-form textarea, .modal-form input, .modal-form select { width: 100%; }
+@media (max-width: 900px) { .meta-grid { grid-template-columns: 1fr; } .grid-4 { grid-template-columns: repeat(2, 1fr); } }

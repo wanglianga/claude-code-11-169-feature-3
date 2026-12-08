@@ -308,6 +308,233 @@ CREATE TABLE IF NOT EXISTS drill_runs (
     summary TEXT
 );
 
+-- ============================================================
+-- 退货争议与材料保全（虚构收纳盒 · 明示商家约定 BOX_DISPUTE_AGREEMENT_V1）
+-- 本平台选定保全协议 SEAL_RETAIN_V1（原物封签留存至裁定及允许的补核结束）；
+-- EVIDENCE_PACKAGE_V1（逐件证据包后释放）仅由对照剧本与纯算对照演示，不作为页面组织方式。
+-- ============================================================
+CREATE TABLE IF NOT EXISTS box_batches (
+    id TEXT PRIMARY KEY,
+    run_id TEXT,
+    protocol TEXT NOT NULL,                         -- SEAL_RETAIN_V1 | EVIDENCE_PACKAGE_V1
+    agreement_version TEXT NOT NULL DEFAULT 'BOX_DISPUTE_AGREEMENT_V1',
+    customer_id TEXT NOT NULL,
+    order_id TEXT,
+    sku_key TEXT,
+    product_title TEXT,
+    unit_price_fen INTEGER NOT NULL,                -- 每件原实付（争议金额锁定基数）
+    unit_count INTEGER NOT NULL DEFAULT 10,
+    anchor_ts TEXT NOT NULL,                        -- 第0日锚点（剧本日历）
+    script_clock TEXT,                              -- UI 可推进的剧本时钟
+    capture_plan TEXT NOT NULL DEFAULT '["LID_TOP","LID_EDGE","FRONT","BACK","LEFT","RIGHT"]',
+    label_json TEXT,                                -- 寄件标签（姓名/电话/地址，PII，按角色脱敏）
+    status TEXT NOT NULL DEFAULT 'ACTIVE',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS box_units (
+    id TEXT PRIMARY KEY,                            -- 与 order_units.id 对齐（同一实物件）
+    batch_id TEXT NOT NULL,
+    seq INTEGER NOT NULL,
+    unit_no TEXT NOT NULL,                          -- 件号：必须打在每件资料/封签上
+    location TEXT,
+    custody_status TEXT NOT NULL DEFAULT 'RECEIVED', -- RECEIVED|SEALED|OPEN_AUTHORIZED|RESEALED|BROKEN|PACKAGE_READY|RELEASED
+    check_complete INTEGER NOT NULL DEFAULT 0,       -- 拍录岗+核验岗两岗是否核完本件
+    package_ready INTEGER NOT NULL DEFAULT 0,       -- 证据包是否确认齐全（包协议释放前置）
+    received_day INTEGER NOT NULL DEFAULT 0,
+    released_day INTEGER,
+    release_to TEXT,
+    note TEXT,
+    run_id TEXT
+);
+
+CREATE TABLE IF NOT EXISTS dispute_cases (
+    id TEXT PRIMARY KEY,
+    batch_id TEXT NOT NULL,
+    unit_id TEXT NOT NULL,
+    unit_no TEXT NOT NULL,
+    customer_id TEXT NOT NULL,
+    original_inspector_id TEXT NOT NULL,            -- 原仓检人（逐项回应义务人；裁定员不得与其同一）
+    adjudicator_id TEXT,                            -- 独立裁定员
+    status TEXT NOT NULL DEFAULT 'OPEN',            -- OPEN|ADJUDICATED|SETTLED
+    locked_amount_fen INTEGER NOT NULL,             -- 裁定范围锁定：本件争议金额（≤该件原实付）
+    claim_summary TEXT,
+    customer_reply TEXT,                            -- ACCEPT|OBJECT|ACK
+    customer_reply_note TEXT,
+    customer_replied_at TEXT,
+    adjustment_id TEXT,                             -- 独立调整单（不触碰原支付成功记录）
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    run_id TEXT
+);
+
+-- 争点：顾客就「具体件 + 具体差异」逐条提出；第3日底面裂纹为追加争点，不扩大裁定范围
+CREATE TABLE IF NOT EXISTS dispute_issues (
+    id TEXT PRIMARY KEY,
+    case_id TEXT NOT NULL,
+    seq INTEGER NOT NULL,
+    raised_day INTEGER NOT NULL,
+    raised_at TEXT NOT NULL,
+    raised_by TEXT NOT NULL,
+    face TEXT NOT NULL,                             -- LID_TOP|LID_EDGE|BOTTOM|...
+    defect TEXT NOT NULL,                           -- LID_CRACK|BOTTOM_CRACK|...
+    title TEXT NOT NULL,
+    statement TEXT NOT NULL,                        -- 双方自述（证据分类之一，非客观证据）
+    status TEXT NOT NULL DEFAULT 'RAISED',          -- RAISED|ANSWERED|RULED
+    response_text TEXT,                             -- 原仓检人逐项回应
+    responder_id TEXT,
+    responded_at TEXT,
+    challenge_text TEXT,                            -- 对证据/主张的质疑
+    challenge_by TEXT,
+    challenged_at TEXT,
+    finding TEXT,                                   -- SUPPORTED|REFUTED|UNPROVEN|MISSING
+    finding_reason TEXT,
+    created_at TEXT NOT NULL,
+    run_id TEXT
+);
+
+-- 材料/证据：四分类 + 拍录者/时间/件号/可见面/未知部分/哈希
+CREATE TABLE IF NOT EXISTS dispute_evidence (
+    id TEXT PRIMARY KEY,
+    batch_id TEXT NOT NULL,
+    case_id TEXT,
+    unit_id TEXT NOT NULL,
+    unit_no TEXT NOT NULL,
+    issue_id TEXT,
+    evidence_class TEXT NOT NULL,                   -- PARTY_STATEMENT|PRE_SHIPMENT|WAREHOUSE_OBSERVATION|INDEPENDENT_VERIFY
+    material_kind TEXT NOT NULL,                    -- PHOTO|VIDEO_STILL|DOC|SEAL_PHOTO|REPORT
+    title TEXT NOT NULL,
+    capturer_id TEXT NOT NULL,                      -- 拍录者
+    capturer_name TEXT,
+    captured_at TEXT NOT NULL,                      -- 时间
+    script_day INTEGER,
+    face TEXT,                                      -- 主可见面
+    visible_faces TEXT,                             -- JSON 数组：实际可见面
+    unknown_parts TEXT,                             -- 未知部分/未覆盖部位
+    quality TEXT NOT NULL DEFAULT 'CLEAR',          -- CLEAR|BLURRY|PARTIAL
+    file_path TEXT,                                 -- 实际生成的带件标记 SVG 资料
+    content_hash TEXT,                              -- sha256(文件字节)；同哈希只证明同内容
+    hash_alg TEXT DEFAULT 'sha256',
+    source_ref TEXT,
+    status TEXT NOT NULL DEFAULT 'COLLECTED',       -- COLLECTED|CHALLENGED|APPROVED|EXCLUDED
+    approved INTEGER NOT NULL DEFAULT 0,            -- 是否经裁定获准向双方出示
+    challenge_note TEXT,
+    challenge_by TEXT,
+    challenged_at TEXT,
+    cross_unit_duplicate INTEGER NOT NULL DEFAULT 0,-- 同哈希出现在不同件（同图跨件）
+    created_at TEXT NOT NULL,
+    run_id TEXT
+);
+
+CREATE TABLE IF NOT EXISTS dispute_seals (
+    id TEXT PRIMARY KEY,
+    batch_id TEXT NOT NULL,
+    unit_id TEXT NOT NULL,
+    unit_no TEXT NOT NULL,
+    seal_no TEXT UNIQUE NOT NULL,
+    seal_hash TEXT NOT NULL,
+    artifact_path TEXT,
+    applied_by TEXT NOT NULL,
+    applied_at TEXT NOT NULL,
+    script_day INTEGER,
+    location TEXT,
+    status TEXT NOT NULL DEFAULT 'INTACT',           -- INTACT|OPEN_AUTHORIZED|BROKEN|RESEALED|RELEASED
+    open_authorized_by TEXT, open_reason TEXT, open_at TEXT,
+    break_at TEXT, break_actor_id TEXT, break_detail TEXT,
+    reseal_no TEXT, reseal_hash TEXT, reseal_path TEXT, reseal_at TEXT, reseal_by TEXT,
+    created_at TEXT NOT NULL,
+    run_id TEXT
+);
+
+-- 保全流转动作（拍录/核验/封签/授权开签/补核/擅拆/转出），用于真实计算占用与工时
+CREATE TABLE IF NOT EXISTS dispute_custody_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    batch_id TEXT NOT NULL,
+    unit_id TEXT,
+    unit_no TEXT,
+    ts TEXT NOT NULL,
+    script_day INTEGER,
+    actor_id TEXT,
+    actor_role TEXT,
+    action TEXT NOT NULL,
+    post TEXT,                                      -- CAPTURE_POST|VERIFY_POST|ADJUDICATOR|...
+    work_minutes INTEGER NOT NULL DEFAULT 0,
+    from_location TEXT,
+    to_location TEXT,
+    note TEXT,
+    detail TEXT,
+    run_id TEXT
+);
+
+-- 争议案件过程事件（主张/回应/质疑/补核/裁定/复核/答复/调整）
+CREATE TABLE IF NOT EXISTS dispute_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id TEXT,
+    batch_id TEXT NOT NULL,
+    ts TEXT NOT NULL,
+    script_day INTEGER,
+    actor_id TEXT,
+    actor_role TEXT,
+    action TEXT NOT NULL,
+    detail TEXT,
+    run_id TEXT
+);
+
+-- 复核单：原裁定员回避 / 物封签损坏 / 材料归错件；复核说明影响，不删除原裁定观点
+CREATE TABLE IF NOT EXISTS dispute_reviews (
+    id TEXT PRIMARY KEY,
+    case_id TEXT NOT NULL,
+    batch_id TEXT NOT NULL,
+    trigger TEXT NOT NULL,                          -- ADJUDICATOR_RECUSAL|SEAL_DAMAGE|MATERIAL_MISASSIGN
+    title TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    opened_by TEXT NOT NULL,
+    opened_at TEXT NOT NULL,
+    script_day INTEGER,
+    status TEXT NOT NULL DEFAULT 'OPEN',           -- OPEN|RESOLVED
+    reviewer_id TEXT,
+    resolved_at TEXT,
+    impact TEXT,
+    resolution_note TEXT,
+    original_ruling_id TEXT,
+    new_ruling_id TEXT,
+    created_at TEXT NOT NULL,
+    run_id TEXT
+);
+
+-- 裁定版本（append-only；复核后新增版本，旧版本保留可复核）
+CREATE TABLE IF NOT EXISTS dispute_rulings (
+    id TEXT PRIMARY KEY,
+    case_id TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    adjudicator_id TEXT NOT NULL,
+    adjudicator_name TEXT,
+    ts TEXT NOT NULL,
+    script_day INTEGER,
+    decision TEXT NOT NULL,                         -- MERCHANT_LIABLE|CUSTOMER_RESPONSIBLE|PARTIAL|MISSING_EVIDENCE_MERCHANT_BEAR
+    award_fen INTEGER NOT NULL DEFAULT 0,
+    scope_unit_no TEXT NOT NULL,                    -- 裁定范围锁定本次件
+    scope_amount_fen INTEGER NOT NULL,             -- 裁定范围锁定争议金额
+    findings_json TEXT NOT NULL,                   -- 逐争点事实认定与证据依据
+    evidence_scope_ids TEXT NOT NULL,               -- 获准证据清单（双方可见）
+    excluded_evidence_ids TEXT,
+    missing_evidence_json TEXT,                    -- 缺证清单（含承担方）
+    late_handling TEXT,                             -- 裁定时新凭证的处理说明
+    reason TEXT NOT NULL,                          -- 有理由决定
+    adjustment_proposal_json TEXT,
+    supersedes_id TEXT,
+    created_at TEXT NOT NULL,
+    run_id TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_de_case ON dispute_events(case_id);
+CREATE INDEX IF NOT EXISTS idx_dev_case ON dispute_evidence(case_id);
+CREATE INDEX IF NOT EXISTS idx_dev_unit ON dispute_evidence(unit_id);
+CREATE INDEX IF NOT EXISTS idx_dcust_batch ON dispute_custody_events(batch_id);
+CREATE INDEX IF NOT EXISTS idx_drul_case ON dispute_rulings(case_id);
+CREATE INDEX IF NOT EXISTS idx_drev_batch ON dispute_reviews(batch_id);
+
 CREATE INDEX IF NOT EXISTS idx_rma_items_rma ON rma_items(rma_id);
 CREATE INDEX IF NOT EXISTS idx_rma_items_unit ON rma_items(unit_id);
 CREATE INDEX IF NOT EXISTS idx_events_rma ON rma_events(rma_id);
@@ -385,6 +612,10 @@ def seed(c: sqlite3.Connection) -> None:
         ("u_li", "wh02", pw, "李复核", "warehouse", "仓检争议复核（非原经办）"),
         ("u_qian", "fin01", pw, "钱进", "finance", "财务：退款"),
         ("u_zhao", "dp01", pw, "赵发", "dispatch", "补发岗：真实发货"),
+        ("u_jd1", "jd01", pw, "周正", "adjudicator", "独立裁定员（退货争议，与原经办无关）"),
+        ("u_jd2", "jd02", pw, "吴衡", "adjudicator", "备用独立裁定员（回避改派）"),
+        ("u_cap", "cap01", pw, "赵拍", "capture", "拍录岗：各面资料拍录（件号/可见面）"),
+        ("u_ver", "ver01", pw, "孙验", "verifier", "核验岗：哈希/件号/可见面独立核验与补核"),
         ("u_admin", "admin", pw, "管理员", "admin", "演练管理 / 重置"),
     ]
     c.executemany("INSERT INTO users(id,username,password_hash,name,role,note) VALUES(?,?,?,?,?,?)", users)
